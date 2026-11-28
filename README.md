@@ -162,3 +162,5 @@ The suite verifies:
 npm run build
 ```
 Generates clean, optimized client assets in `./dist`.
+# Inbox-Pilot
+Email Triage Agent
