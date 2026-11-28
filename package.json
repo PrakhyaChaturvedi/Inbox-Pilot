@@ -1,0 +1,29 @@
+{
+  "name": "inboxpilot-gmail",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "server": "node server.js",
+    "test": "node --test server/tests/suite.test.js server/tests/db.test.js",
+    "build": "vite build",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate deploy",
+    "db:migrate-json": "node server/migrate-json.js",
+    "db:seed": "node server/seed.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "@vitejs/plugin-react": "latest",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "googleapis": "^144.0.0",
+    "pg": "^8.23.1",
+    "prisma": "^5.22.0",
+    "react": "latest",
+    "react-dom": "latest",
+    "vite": "latest"
+  }
+}

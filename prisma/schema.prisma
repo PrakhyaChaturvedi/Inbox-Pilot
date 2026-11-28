@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User settings (singleton or user-keyed)
+model UserSetting {
+  id                  String   @id @default("default_user")
+  aiProvider          String   @default("rules")
+  aiModel             String   @default("gemini-1.5-flash")
+  digestTime          String   @default("17:00")
+  timeZone            String   @default("UTC")
+  userTone            String   @default("Professional and concise")
+  userSignature       String   @default("\n\nBest regards,\nInboxPilot User")
+  autoArchiveOnDraft  Boolean  @default(false)
+  updatedAt           DateTime @updatedAt
+  createdAt           DateTime @default(now())
+
+  @@map("user_settings")
+}
+
+// Processed email metadata & triage classification
+model ProcessedEmail {
+  id                  String   @id // Gmail message id or demo id (e.g. sample_001)
+  threadId            String?
+  sender              String
+  email               String
+  toAddress           String?  @map("to_address")
+  subject             String
+  snippet             String?
+  bodyText            String?  @map("body_text") // Stored locally only for triage review
+  timeString          String?  @map("time_string")
+  timestamp           BigInt
+  isUnread            Boolean  @default(false) @map("is_unread")
+  labels              String[] @default([])
+  category            String   @default("Routine")
+  urgency             String   @default("normal")
+  intent              String?
+  recommendedAction   String?  @map("recommended_action")
+  confidence          Float    @default(0.85)
+  explanation         String?
+  deadline            String?
+  needsHumanReview    Boolean  @default(false) @map("needs_human_review")
+  humanReviewReason   String?  @map("human_review_reason")
+  priorityScore       Int      @default(50) @map("priority_score")
+  priorityLevel       String   @default("Normal") @map("priority_level")
+  priorityExplanation String?  @map("priority_explanation")
+  suggestedReply      String?  @map("suggested_reply")
+  preferenceApplied   String?  @map("preference_applied")
+  isDemo              Boolean  @default(false) @map("is_demo")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  // Relationships
+  reviewRecord        HumanReviewRecord?
+  actionTasks         ActionTask[]
+  feedbackRecord      EmailFeedback?
+
+  @@index([email])
+  @@index([category])
+  @@index([priorityScore])
+  @@index([needsHumanReview])
+  @@map("processed_emails")
+}
+
+// Action Center extracted tasks
+model ActionTask {
+  id             String          @id // task_<emailId>
+  emailId        String          @map("email_id")
+  subject        String
+  sender         String
+  description    String
+  deadline       String          @default("No deadline detected")
+  suggestedStep  String          @map("suggested_step")
+  status         String          @default("Open") // 'Open' | 'Completed' | 'Snoozed'
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  // Relationships
+  email          ProcessedEmail  @relation(fields: [emailId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([emailId])
+  @@map("action_tasks")
+}
+
+// Human-in-the-loop review actions & queue
+model HumanReviewRecord {
+  id             String          @id @default(uuid())
+  emailId        String          @unique @map("email_id")
+  status         String          @default("pending") // 'pending' | 'approved' | 'dismissed' | 'reclassified'
+  resolution     String?
+  newCategory    String?         @map("new_category")
+  reviewedAt     DateTime?       @map("reviewed_at")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  // Relationships
+  email          ProcessedEmail  @relation(fields: [emailId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("human_review_records")
+}
+
+// Feedback & Personalization: Sender specific rules
+model SenderPreference {
+  senderEmail    String   @id @map("sender_email") // lowercased
+  category       String
+  priorityBoost  Int      @default(0) @map("priority_boost")
+  reason         String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("sender_preferences")
+}
+
+// Feedback & Personalization: Explicit email-level corrections
+model EmailFeedback {
+  id             String          @id @default(uuid())
+  emailId        String          @unique @map("email_id")
+  category       String
+  priorityScore  Int?            @map("priority_score")
+  reason         String?
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  // Relationships
+  email          ProcessedEmail  @relation(fields: [emailId], references: [id], onDelete: Cascade)
+
+  @@map("email_feedback")
+}
+
+// Executive Daily Briefing records & duplicate prevention
+model DigestRecord {
+  id              String   @id // digest_<timestamp>
+  dateStr         String   @map("date_str") // YYYY-MM-DD
+  timeZone        String   @map("time_zone")
+  totalProcessed  Int      @default(0) @map("total_processed")
+  actionToday     Int      @default(0) @map("action_today")
+  repliesToPrepare Int     @default(0) @map("replies_to_prepare")
+  deadlinesCount  Int      @default(0) @map("deadlines_count")
+  waitingCount    Int      @default(0) @map("waiting_count")
+  routineCount    Int      @default(0) @map("routine_count")
+  contentMarkdown String   @map("content_markdown")
+  delivered       Boolean  @default(false)
+  deliveredAt     DateTime? @map("delivered_at")
+  deliveryChannel String   @default("draft") @map("delivery_channel")
+  draftId         String?  @map("draft_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@unique([dateStr, delivered], name: "unique_delivered_per_day")
+  @@index([dateStr])
+  @@map("digest_records")
+}
