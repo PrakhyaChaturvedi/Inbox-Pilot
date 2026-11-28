@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import dotenv from 'dotenv';
+
+
 dotenv.config();
 
 let prismaInstance = null;
